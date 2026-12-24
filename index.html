@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>طلبات الجوال</title>
+<meta name="claude:search" content="كاشير بسيط لتسجيل طلبات الهاتف بدون فواتير. تختار الأصناف من قائمة تصنيفات ملونة قابلة للتعديل، وتسجل رقم المتصل واسمه، وتبحث في الطلبات السابقة.">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f1;--card:#ffffff;--ink:#14231f;--mute:#5d6f6a;--line:#d3ddda;--go:#0f6b55;--bad:#b3261e;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1715;--card:#1a2522;--ink:#e8f0ed;--mute:#9bafa9;--line:#2e3d39;--go:#2a9d7f;--bad:#f07a72;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1715;--card:#1a2522;--ink:#e8f0ed;--mute:#9bafa9;--line:#2e3d39;--go:#2a9d7f;--bad:#f07a72;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 Tajawal,Tahoma,sans-serif}
+main{max-width:640px;margin:auto;padding:12px}
+header{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+h1{font-size:20px;margin:0;font-weight:800}
+button,input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 12px}
+button{cursor:pointer}
+input[type=text],input[type=tel],input[type=search]{width:100%}
+input[type=color]{width:38px;height:38px;padding:3px;flex:none}
+.go{background:var(--go);border-color:var(--go);color:#fff;font-weight:800;width:100%;padding:12px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:14px;display:grid;gap:8px}
+.line{display:flex;gap:6px;align-items:center}
+.line>span{flex:1}
+.mute{color:var(--mute)}
+.order b{font-size:18px;overflow-wrap:anywhere}
+.tel{font-size:22px;font-weight:800;direction:ltr;text-align:right;color:var(--go);text-decoration:none}
+#shade{position:fixed;inset:0;background:#0007;display:none}
+#drawer{position:fixed;top:0;bottom:0;right:0;width:min(90vw,360px);background:var(--bg);overflow:auto;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 12px);display:none;z-index:2}
+.open #drawer,.open #shade{display:block}
+.cat{margin-bottom:8px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.head{display:flex;gap:8px;align-items:center;padding:10px;color:#fff;cursor:pointer;font-weight:800;text-shadow:0 1px 2px #0008}
+.items{padding:8px;display:grid;gap:6px}
+.item{display:flex;gap:8px;align-items:center;text-align:right;width:100%}
+.ic{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;background:#fff;border-radius:50%;padding:4px}
+.del{color:var(--bad)}
+summary{cursor:pointer;font-weight:800;font-size:18px}
+details[open]>summary{margin-bottom:10px}
+.stack{display:grid;gap:8px}
+[hidden]{display:none!important}
+#tabs{display:flex;gap:4px;overflow-x:auto}
+#tabs button{flex:1 0 auto;padding:10px 5px;font-size:14px;font-weight:800;color:#fff;border:3px solid transparent;text-shadow:0 1px 2px #0008}
+#tabs button.on{border-color:var(--ink)}
+#pick{display:flex;flex-direction:column;gap:6px;max-height:254px;overflow-y:auto}
+#pick>*{flex:none;min-height:46px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid var(--go);border-radius:10px;padding:5px 10px;font-size:17px;font-weight:800;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<header><button id="menu">☰ الأصناف</button><h1>طلبات الجوال</h1><button id="paint" style="margin-right:auto">الألوان</button></header>
+<section class="box" id="theme" hidden></section>
+<details class="box" id="form"><summary>طلب جديد</summary><div class="stack">
+  <div id="tabs"></div>
+  <div id="pick"></div>
+  <div id="cart"></div>
+  <input type="text" id="note" placeholder="إضافة أو ملاحظة (تقدر تكتب الطلب كامل هنا)">
+  <input type="tel" id="phone" placeholder="رقم الجوال" inputmode="tel">
+  <input type="text" id="name" placeholder="اسم صاحب الطلب (اختياري)">
+  <div id="err" class="del" role="alert"></div>
+  <button class="go" id="save">حفظ الطلب</button>
+</div></details>
+<input type="search" id="q" placeholder="ابحث برقم الجوال أو الاسم">
+<p></p>
+<div id="orders"></div>
+</main>
+<div id="shade"></div>
+<aside id="drawer"></aside>
+<script>
+const $=i=>document.getElementById(i), KEY='phone-orders-v1', id=()=>Math.random().toString(36).slice(2,9);
+const item=n=>({id:id(),n,c:'#0f6b55'});
+let S={cats:[
+ {id:id(),n:'الدجاج',bg:'#b4501e',ic:'#b4501e',items:['حبة شواية','حبة مضغوط'].map(item)},
+ {id:id(),n:'اللحوم',bg:'#8c2f39',ic:'#8c2f39',items:['نفر حاشي أبيض','نفر رز'].map(item)},
+ {id:id(),n:'المشروبات والإضافات',bg:'#1f5f8b',ic:'#1f5f8b',items:['ببسي عائلي','سلطة'].map(item)}
+],orders:[]};
+try{S=JSON.parse(localStorage.getItem(KEY))||S}catch(e){}
+if(S.v!==2){
+  const old={'الدجاج':'دجاج','اللحوم':'لحم','المشروبات والإضافات':'مشروبات'};
+  S.cats.forEach(c=>c.n=old[c.n]||c.n);
+  const get=(n,bg)=>{let c=S.cats.find(x=>x.n===n);if(!c){c={id:id(),n,bg,ic:bg,items:[]};S.cats.push(c)}return c};
+  const six=[['دجاج','#b4501e'],['لحم','#8c2f39'],['شوايه','#a8660f'],['ايدام','#6b4f2a'],['سلطات','#3d7a37'],['مشروبات','#1f5f8b']].map(a=>get(...a));
+  const move=(name,to)=>S.cats.forEach(c=>{const i=c.items.findIndex(x=>x.n===name);if(c!==to&&i>=0)to.items.push(...c.items.splice(i,1))});
+  move('حبة شواية',six[2]);move('سلطة',six[4]);
+  S.cats=[...six,...S.cats.filter(c=>!six.includes(c))];S.v=2;
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+}
+let cart=[],edit=false,open={},ask='',editing=null,tab='';
+function add(n){const f=cart.find(x=>x.n===n);f?f.q++:cart.push({n,q:1});$('form').open=true;drawCart();menu()}
+function drawPick(){
+  const top=$('pick').scrollTop;
+  $('tabs').replaceChildren(...S.cats.map(c=>{const b=btn(c.n,()=>{tab=tab===c.id?'':c.id;drawPick();$('pick').scrollTop=0},tab===c.id?'on':'');b.style.background=c.bg;return b}));
+  const c=S.cats.find(x=>x.id===tab);
+  $('pick').hidden=!c;
+  if(!c)return;
+  $('pick').replaceChildren(...(c.items.length?c.items.map(it=>{const f=cart.find(x=>x.n===it.n),b=btn('',()=>add(it.n),'item');b.append(icon(it.c),it.n+(f?' × '+f.q:''));return b}):[el('div',{className:'mute',textContent:'ما فيه أصناف، أضفها من زر «الأصناف» ثم «تعديل»'})]));
+  $('pick').scrollTop=top;
+}
+function store(){drawPick();try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){$('err').textContent='تعذر الحفظ على هذا الجهاز';return false}}
+function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+const btn=(t,fn,cls='')=>el('button',{textContent:t,onclick:fn,className:cls,type:'button'});
+function icon(color){const s=el('span');s.innerHTML='<svg class="ic" viewBox="0 0 24 24"><path d="M7 3v18M4 3v5a3 3 0 006 0V3M17 21V3c-3 2-4 6-3 10h3"/></svg>';s.firstChild.style.color=color;return s.firstChild}
+const color=(v,title,set)=>el('input',{type:'color',value:v,title,ariaLabel:title,onchange:e=>{set(e.target.value);store();menu()}});
+const field=(v,set)=>el('input',{type:'text',value:v,onchange:e=>{const t=e.target.value.trim();if(t){set(t);store()}}});
+// الحذف يحتاج ضغطتين
+const del=(key,fn,draw)=>btn(ask===key?'متأكد؟':'حذف',()=>{if(ask===key){ask='';fn();store()}else ask=key;draw()},'del');
+
+function menu(){
+  const d=$('drawer');d.replaceChildren(el('div',{className:'line'},el('span',{textContent:'الأصناف'}),btn(edit?'تم':'تعديل',()=>{edit=!edit;ask='';menu()}),btn('إغلاق',()=>document.body.classList.remove('open'))),el('p'));
+  for(const c of S.cats){
+    const head=el('div',{className:'head',onclick:()=>{open[c.id]=!open[c.id];menu()}},icon(c.ic),el('span',{textContent:c.n}),el('span',{textContent:open[c.id]?'▲':'▼',style:'margin-right:auto'}));
+    head.style.background=c.bg;
+    const box=el('div',{className:'cat'},head);
+    if(open[c.id]){
+      const list=el('div',{className:'items'});
+      if(edit)list.append(field(c.n,v=>c.n=v),el('div',{className:'line'},el('span',{textContent:'لون التصنيف ثم الأيقونة'}),color(c.bg,'لون التصنيف',v=>c.bg=v),color(c.ic,'لون الأيقونة',v=>c.ic=v),del(c.id,()=>S.cats=S.cats.filter(x=>x!==c),menu)));
+      for(const it of c.items){
+        if(edit)list.append(el('div',{className:'line'},color(it.c,'لون أيقونة الصنف',v=>it.c=v),field(it.n,v=>it.n=v),del(it.id,()=>c.items=c.items.filter(x=>x!==it),menu)));
+        else{const b=btn('',()=>add(it.n),'item');const f=cart.find(x=>x.n===it.n);b.append(icon(it.c),it.n+(f?' × '+f.q:''));list.append(b)}
+      }
+      if(edit)list.append(btn('+ إضافة صنف',()=>{c.items.push(item('صنف جديد'));store();menu()}));
+      box.append(list);
+    }
+    d.append(box);
+  }
+  if(edit)d.append(btn('+ إضافة تصنيف',()=>{const c={id:id(),n:'تصنيف جديد',bg:'#4a5568',ic:'#4a5568',items:[]};S.cats.push(c);open[c.id]=true;store();menu()},'go'));
+}
+function drawCart(){
+  drawPick();
+  $('cart').replaceChildren(...(cart.length?cart.map(x=>el('div',{className:'line'},el('span',{className:'chip',textContent:x.q+' × '+x.n}),btn('−',()=>{if(!--x.q)cart=cart.filter(y=>y!==x);drawCart();menu()}),btn('+',()=>{x.q++;drawCart();menu()}))):[el('div',{className:'mute',textContent:'اختر من التصنيفات أو اكتب الطلب'})]));
+}
+const digits=s=>s.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+function orders(){
+  const q=digits($('q').value.trim());
+  const list=S.orders.filter(o=>!q||o.phone.includes(q)||o.name.includes(q));
+  $('orders').replaceChildren(...(list.length?list.map(o=>{
+    const card=el('article',{className:'box order'});
+    if(o.name)card.append(el('div',{textContent:o.name}));
+    card.append(el('div',{className:'chips'},...o.text.split('+').map(t=>t.trim()).filter(Boolean).map(t=>el('span',{className:'chip',textContent:t}))),el('a',{className:'tel',href:'tel:'+o.phone,textContent:o.phone}),
+      el('div',{className:'line'},el('span',{className:'mute',textContent:new Date(o.t).toLocaleString('ar-SA-u-ca-gregory',{dateStyle:'short',timeStyle:'short'})}),
+      btn('تعديل',()=>{editing=o.id;cart=[];$('form').open=true;$('note').value=o.text;$('phone').value=o.phone;$('name').value=o.name;$('save').textContent='حفظ التعديل';drawCart();scrollTo(0,0)}),
+      del(o.id,()=>S.orders=S.orders.filter(x=>x!==o),orders)));
+    return card}):[el('p',{className:'mute',textContent:q?'ما فيه طلب بهذا البحث':'ما فيه طلبات للحين'})]));
+}
+$('save').onclick=()=>{
+  const phone=digits($('phone').value).replace(/[^\d+]/g,'');
+  const text=[...cart.map(x=>(x.q>1?x.q+' ':'')+x.n),$('note').value.trim()].filter(Boolean).join(' + ');
+  if(!text||phone.length<9){$('err').textContent=!text?'أضف الطلب أولاً':'اكتب رقم جوال صحيح';return}
+  const o={name:$('name').value.trim(),text,phone};
+  const old=S.orders.find(x=>x.id===editing);
+  old?Object.assign(old,o):S.orders.unshift({id:id(),t:Date.now(),...o});
+  $('err').textContent='';if(!store())return;
+  editing=null;$('form').open=false;cart=[];$('note').value=$('phone').value=$('name').value='';$('save').textContent='حفظ الطلب';drawCart();orders();menu();
+};
+$('q').oninput=orders;
+$('menu').onclick=()=>{document.body.classList.add('open')};
+$('shade').onclick=()=>document.body.classList.remove('open');
+const COLORS={'--bg':'خلفية الصفحة','--card':'خلفية المربعات','--ink':'الكتابة','--go':'الأزرار والإطارات','--line':'الحدود'};
+const root=document.documentElement;
+function paint(){
+  for(const k in COLORS){const v=S.theme?.[k];v?root.style.setProperty(k,v):root.style.removeProperty(k)}
+  $('theme').replaceChildren(...Object.entries(COLORS).map(([k,label])=>el('label',{className:'line'},el('span',{textContent:label}),el('input',{type:'color',value:getComputedStyle(root).getPropertyValue(k).trim(),onchange:e=>{(S.theme||={})[k]=e.target.value;store();paint()}}))),btn('رجّع الألوان الأصلية',()=>{delete S.theme;store();paint()}));
+}
+$('paint').onclick=()=>{$('theme').hidden=!$('theme').hidden};
+$('theme').style.display='';
+paint();menu();drawCart();orders();
+</script>
+</body>
+</html>
