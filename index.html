@@ -39,9 +39,9 @@ summary{cursor:pointer;font-weight:800;font-size:18px}
 details[open]>summary{margin-bottom:10px}
 .stack{display:grid;gap:8px}
 [hidden]{display:none!important}
-#tabs{display:flex;gap:4px;overflow-x:auto}
-#tabs button{flex:1 0 auto;padding:10px 5px;font-size:14px;font-weight:800;color:#fff;border:3px solid transparent;text-shadow:0 1px 2px #0008}
-#tabs button.on{border-color:var(--ink)}
+#tabs,#subs{display:flex;gap:4px;overflow-x:auto}
+#tabs button,#subs button{flex:1 0 auto;padding:10px 5px;font-size:14px;font-weight:800;color:#fff;border:3px solid transparent;text-shadow:0 1px 2px #0008}
+#tabs button.on,#subs button.on{border-color:var(--ink)}
 #pick{display:flex;flex-direction:column;gap:6px;max-height:254px;overflow-y:auto}
 #pick>*{flex:none;min-height:46px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -54,6 +54,7 @@ details[open]>summary{margin-bottom:10px}
 <section class="box" id="theme" hidden></section>
 <details class="box" id="form"><summary>طلب جديد</summary><div class="stack">
   <div id="tabs"></div>
+  <div id="subs" hidden></div>
   <div id="pick"></div>
   <div id="cart"></div>
   <input type="text" id="note" placeholder="إضافة أو ملاحظة (تقدر تكتب الطلب كامل هنا)">
@@ -71,31 +72,49 @@ details[open]>summary{margin-bottom:10px}
 <script>
 const $=i=>document.getElementById(i), KEY='phone-orders-v1', id=()=>Math.random().toString(36).slice(2,9);
 const item=n=>({id:id(),n,c:'#0f6b55'});
-let S={cats:[
- {id:id(),n:'الدجاج',bg:'#b4501e',ic:'#b4501e',items:['حبة شواية','حبة مضغوط'].map(item)},
- {id:id(),n:'اللحوم',bg:'#8c2f39',ic:'#8c2f39',items:['نفر حاشي أبيض','نفر رز'].map(item)},
- {id:id(),n:'المشروبات والإضافات',bg:'#1f5f8b',ic:'#1f5f8b',items:['ببسي عائلي','سلطة'].map(item)}
-],orders:[]};
+let S={cats:[],orders:[]};
 try{S=JSON.parse(localStorage.getItem(KEY))||S}catch(e){}
-if(S.v!==2){
-  const old={'الدجاج':'دجاج','اللحوم':'لحم','المشروبات والإضافات':'مشروبات'};
-  S.cats.forEach(c=>c.n=old[c.n]||c.n);
-  const get=(n,bg)=>{let c=S.cats.find(x=>x.n===n);if(!c){c={id:id(),n,bg,ic:bg,items:[]};S.cats.push(c)}return c};
-  const six=[['دجاج','#b4501e'],['لحم','#8c2f39'],['شوايه','#a8660f'],['ايدام','#6b4f2a'],['سلطات','#3d7a37'],['مشروبات','#1f5f8b']].map(a=>get(...a));
-  const move=(name,to)=>S.cats.forEach(c=>{const i=c.items.findIndex(x=>x.n===name);if(c!==to&&i>=0)to.items.push(...c.items.splice(i,1))});
-  move('حبة شواية',six[2]);move('سلطة',six[4]);
-  S.cats=[...six,...S.cats.filter(c=>!six.includes(c))];S.v=2;
+// المنيو الجاهز
+const mk=(n,bg,list='',subs)=>({id:id(),n,bg,ic:bg,items:list?list.split('،').map(item):[],...(subs&&{subs})});
+if(S.v!==3){
+  const G='#3d7a37',B='#1f5f8b';
+  S.cats=[
+    mk('دجاج','#b4501e','حبه احمر،نص احمر،حبه ابيض،نص ابيض'),
+    mk('لحم','#8c2f39','حاشي احمر،حاشي ابيض،تيس احمر،تيس ابيض'),
+    mk('شوايه','#a8660f','حبه شوايه،نص شوايه،حبه ش ساده،نص ش ساده،حبه مظبي،نص مظبي،حبه م ساده،نص م ساده'),
+    mk('ايدام','#6b4f2a','مشكل،مصقع،ملوخية،بامية'),
+    mk('سلطات',G,'',[
+      mk('خضار',G,'ورقيات،حبحب،شمام'),
+      mk('سلطه',G,'حمرا،خضرا،سومطرا،طحينه،خيار لبن'),
+      mk('بهارات',G,'دقوس،دقوس ناشف،شطه'),
+      mk('حلى',G,'زبيدي،مرسه،كريمه،كنافه،معصوب عادي،معصوب ملكي،عريكه عادي،عريكه ملكي'),
+      mk('توصيل',G,'توصيل')]),
+    mk('مشروبات',B,'',[
+      mk('لبن',B,'مراعي صغير،مراعي وسط،قرية صغير،قرية كبير'),
+      mk('ببسي',B,'ببسي دايت،ببسي صغير،ببسي وسط،ببسي كبير'),
+      mk('حمضيات',B,'حمضيات صغير،حمضيات وسط،حمضيات كبير'),
+      mk('ديو',B,'ديو صغير،ديو وسط،ديو كبير'),
+      mk('سفن',B,'سفن دايت،سفن صغير،سفن وسط،سفن كبير'),
+      mk('زبادي',B,'زبادي المراعي،زبادي القرية'),
+      mk('ماء',B,'ماء صغير،ماء كبير')])
+  ];
+  S.v=3;
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
 }
-let cart=[],edit=false,open={},ask='',editing=null,tab='';
+let cart=[],edit=false,open={},ask='',editing=null,tab='',stab='';
 function add(n){const f=cart.find(x=>x.n===n);f?f.q++:cart.push({n,q:1});$('form').open=true;drawCart();menu()}
+function tabRow(box,list,cur,pick){
+  $(box).replaceChildren(...list.map(c=>{const b=btn(c.n,()=>pick(cur===c.id?'':c.id),cur===c.id?'on':'');b.style.background=c.bg;return b}));
+}
 function drawPick(){
   const top=$('pick').scrollTop;
-  $('tabs').replaceChildren(...S.cats.map(c=>{const b=btn(c.n,()=>{tab=tab===c.id?'':c.id;drawPick();$('pick').scrollTop=0},tab===c.id?'on':'');b.style.background=c.bg;return b}));
-  const c=S.cats.find(x=>x.id===tab);
+  tabRow('tabs',S.cats,tab,v=>{tab=v;stab='';drawPick();$('pick').scrollTop=0});
+  let c=S.cats.find(x=>x.id===tab);
+  $('subs').hidden=!c?.subs;
+  if(c?.subs){tabRow('subs',c.subs,stab,v=>{stab=v;drawPick();$('pick').scrollTop=0});c=c.subs.find(x=>x.id===stab)}
   $('pick').hidden=!c;
   if(!c)return;
-  $('pick').replaceChildren(...(c.items.length?c.items.map(it=>{const f=cart.find(x=>x.n===it.n),b=btn('',()=>add(it.n),'item');b.append(icon(it.c),it.n+(f?' × '+f.q:''));return b}):[el('div',{className:'mute',textContent:'ما فيه أصناف، أضفها من زر «الأصناف» ثم «تعديل»'})]));
+  $('pick').replaceChildren(...(c.items.length?c.items.map(it=>{const f=cart.find(x=>x.n===it.n),b=btn('',()=>add(it.n),'item');b.append(icon(it.c),it.n+(f?' × '+f.q:''));return b}):[el('div',{className:'mute',textContent:'ما فيه أصناف'})]));
   $('pick').scrollTop=top;
 }
 function store(){drawPick();try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){$('err').textContent='تعذر الحفظ على هذا الجهاز';return false}}
@@ -107,25 +126,29 @@ const field=(v,set)=>el('input',{type:'text',value:v,onchange:e=>{const t=e.targ
 // الحذف يحتاج ضغطتين
 const del=(key,fn,draw)=>btn(ask===key?'متأكد؟':'حذف',()=>{if(ask===key){ask='';fn();store()}else ask=key;draw()},'del');
 
-function menu(){
-  const d=$('drawer');d.replaceChildren(el('div',{className:'line'},el('span',{textContent:'الأصناف'}),btn(edit?'تم':'تعديل',()=>{edit=!edit;ask='';menu()}),btn('إغلاق',()=>document.body.classList.remove('open'))),el('p'));
-  for(const c of S.cats){
-    const head=el('div',{className:'head',onclick:()=>{open[c.id]=!open[c.id];menu()}},icon(c.ic),el('span',{textContent:c.n}),el('span',{textContent:open[c.id]?'▲':'▼',style:'margin-right:auto'}));
-    head.style.background=c.bg;
-    const box=el('div',{className:'cat'},head);
-    if(open[c.id]){
-      const list=el('div',{className:'items'});
-      if(edit)list.append(field(c.n,v=>c.n=v),el('div',{className:'line'},el('span',{textContent:'لون التصنيف ثم الأيقونة'}),color(c.bg,'لون التصنيف',v=>c.bg=v),color(c.ic,'لون الأيقونة',v=>c.ic=v),del(c.id,()=>S.cats=S.cats.filter(x=>x!==c),menu)));
-      for(const it of c.items){
-        if(edit)list.append(el('div',{className:'line'},color(it.c,'لون أيقونة الصنف',v=>it.c=v),field(it.n,v=>it.n=v),del(it.id,()=>c.items=c.items.filter(x=>x!==it),menu)));
-        else{const b=btn('',()=>add(it.n),'item');const f=cart.find(x=>x.n===it.n);b.append(icon(it.c),it.n+(f?' × '+f.q:''));list.append(b)}
-      }
-      if(edit)list.append(btn('+ إضافة صنف',()=>{c.items.push(item('صنف جديد'));store();menu()}));
-      box.append(list);
+function node(c,arr){
+  const head=el('div',{className:'head',onclick:()=>{open[c.id]=!open[c.id];menu()}},icon(c.ic),el('span',{textContent:c.n}),el('span',{textContent:open[c.id]?'▲':'▼',style:'margin-right:auto'}));
+  head.style.background=c.bg;
+  const box=el('div',{className:'cat'},head);
+  if(!open[c.id])return box;
+  const list=el('div',{className:'items'});
+  if(edit)list.append(field(c.n,v=>c.n=v),el('div',{className:'line'},el('span',{textContent:'لون التصنيف ثم الأيقونة'}),color(c.bg,'لون التصنيف',v=>c.bg=v),color(c.ic,'لون الأيقونة',v=>c.ic=v),del(c.id,()=>arr.splice(arr.indexOf(c),1),menu)));
+  if(c.subs){
+    list.append(...c.subs.map(x=>node(x,c.subs)));
+    if(edit)list.append(btn('+ إضافة تصنيف فرعي',()=>{const n=mk('تصنيف جديد',c.bg);c.subs.push(n);open[n.id]=true;store();menu()}));
+  }else{
+    for(const it of c.items){
+      if(edit)list.append(el('div',{className:'line'},color(it.c,'لون أيقونة الصنف',v=>it.c=v),field(it.n,v=>it.n=v),del(it.id,()=>c.items=c.items.filter(x=>x!==it),menu)));
+      else{const b=btn('',()=>add(it.n),'item'),f=cart.find(x=>x.n===it.n);b.append(icon(it.c),it.n+(f?' × '+f.q:''));list.append(b)}
     }
-    d.append(box);
+    if(edit)list.append(btn('+ إضافة صنف',()=>{c.items.push(item('صنف جديد'));store();menu()}));
   }
-  if(edit)d.append(btn('+ إضافة تصنيف',()=>{const c={id:id(),n:'تصنيف جديد',bg:'#4a5568',ic:'#4a5568',items:[]};S.cats.push(c);open[c.id]=true;store();menu()},'go'));
+  box.append(list);
+  return box;
+}
+function menu(){
+  const d=$('drawer');d.replaceChildren(el('div',{className:'line'},el('span',{textContent:'الأصناف'}),btn(edit?'تم':'تعديل',()=>{edit=!edit;ask='';menu()}),btn('إغلاق',()=>document.body.classList.remove('open'))),el('p'),...S.cats.map(c=>node(c,S.cats)));
+  if(edit)d.append(btn('+ إضافة تصنيف',()=>{const c=mk('تصنيف جديد','#4a5568');S.cats.push(c);open[c.id]=true;store();menu()},'go'));
 }
 function drawCart(){
   drawPick();
