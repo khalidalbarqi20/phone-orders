@@ -46,13 +46,23 @@ details[open]>summary{margin-bottom:10px}
 #pick>*{flex:none;min-height:46px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{border:2px solid var(--go);border-radius:10px;padding:5px 10px;font-size:17px;font-weight:800;overflow-wrap:anywhere}
+@media(min-width:700px){
+body{font-size:18px}
+main{max-width:1200px;padding:20px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+h1{font-size:26px}
+#pick{max-height:280px}
+#pick>*{min-height:51px}
+#drawer{width:420px}
+}
+@media(min-width:1000px){#tabs button,#subs button{font-size:17px;padding:14px 8px}}
 </style>
 </head>
 <body>
 <main>
 <header><button id="menu">☰ الأصناف</button><h1>طلبات الجوال</h1><button id="paint" style="margin-right:auto">الألوان</button></header>
 <section class="box" id="theme" hidden></section>
-<details class="box" id="form"><summary>طلب جديد</summary><div class="stack">
+<div class="cols"><div><details class="box" id="form"><summary>طلب جديد</summary><div class="stack">
   <div id="tabs"></div>
   <div id="subs" hidden></div>
   <div id="pick"></div>
@@ -63,9 +73,9 @@ details[open]>summary{margin-bottom:10px}
   <div id="err" class="del" role="alert"></div>
   <button class="go" id="save">حفظ الطلب</button>
 </div></details>
-<input type="search" id="q" placeholder="ابحث برقم الجوال أو الاسم">
+</div><div><input type="search" id="q" placeholder="ابحث برقم الجوال أو الاسم">
 <p></p>
-<div id="orders"></div>
+<div id="orders"></div></div></div>
 </main>
 <div id="shade"></div>
 <aside id="drawer"></aside>
