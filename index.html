@@ -101,6 +101,35 @@ if(S.v!==3){
   S.v=3;
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
 }
+// الأسعار بالريال
+const every=(list=S.cats)=>list.flatMap(c=>c.subs?every(c.subs):c.items);
+if(S.v!==4){
+  const find=(list,n)=>{for(const c of list){if(c.n===n)return c;const r=c.subs&&find(c.subs,n);if(r)return r}};
+  const milk=find(S.cats,'لبن');
+  if(milk){let at=milk.items.findIndex(x=>x.n==='مراعي وسط')+1||milk.items.length;for(const n of ['مراعي لتر','مراعي كبير'])if(!milk.items.some(x=>x.n===n))milk.items.splice(at++,0,item(n))}
+  const P={'حبه احمر':42,'نص احمر':21,'حبه ابيض':42,'نص ابيض':21,'حاشي احمر':55,'حاشي ابيض':55,'تيس احمر':75,'تيس ابيض':75,
+  'حبه شوايه':40,'نص شوايه':20,'حبه ش ساده':26,'نص ش ساده':13,'حبه مظبي':42,'نص مظبي':21,'حبه م ساده':28,'نص م ساده':14,
+  'مشكل':7,'مصقع':7,'ملوخية':7,'بامية':7,'ورقيات':6,'حبحب':5,'شمام':5,'حمرا':2,'خضرا':2,'سومطرا':2,'طحينه':2,'خيار لبن':4,
+  'دقوس':3,'دقوس ناشف':2,'شطه':1.5,'زبيدي':15,'مرسه':15,'كريمه':9,'كنافه':8,'معصوب عادي':15,'معصوب ملكي':20,'عريكه عادي':15,'عريكه ملكي':20,'توصيل':5,
+  'مراعي صغير':2,'مراعي وسط':3,'مراعي لتر':6,'مراعي كبير':11,'قرية صغير':3,'قرية كبير':10,'ببسي دايت':1.5,'ببسي صغير':2,'ببسي وسط':5,'ببسي كبير':9,
+  'حمضيات صغير':2,'حمضيات وسط':5,'حمضيات كبير':9,'ديو صغير':2,'ديو وسط':5,'ديو كبير':9,'سفن دايت':1.5,'سفن صغير':2,'سفن وسط':5,'سفن كبير':9,
+  'زبادي المراعي':2,'زبادي القرية':3,'ماء صغير':0.5,'ماء كبير':1};
+  every().forEach(it=>{if(it.n in P)it.p=P[it.n]});
+  S.v=4;
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+}
+// المجموع من نص الطلب: "2 اسم الصنف + ..."
+function price(text){
+  const all=every();let total=0,miss=false;
+  for(const part of text.split('+').map(t=>t.trim()).filter(Boolean)){
+    let it=all.find(x=>x.n===part),q=1;
+    const m=!it&&part.match(/^([0-9٠-٩]+)\s*(.+)$/);
+    if(m){q=+digits(m[1]);it=all.find(x=>x.n===m[2])}
+    it&&it.p!=null?total+=q*it.p:miss=true;
+  }
+  return {total:+total.toFixed(2),miss};
+}
+const priceLine=o=>{const r=o.total==null?price(o.text):o;return el('b',{textContent:r.total?'السعر: '+r.total+' ريال'+(r.miss?' + أصناف بدون سعر':''):'السعر غير محدد'})};
 let cart=[],edit=false,open={},ask='',editing=null,tab='',stab='';
 function add(n){const f=cart.find(x=>x.n===n);f?f.q++:cart.push({n,q:1});$('form').open=true;drawCart();menu()}
 function tabRow(box,list,cur,pick){
@@ -138,7 +167,7 @@ function node(c,arr){
     if(edit)list.append(btn('+ إضافة تصنيف فرعي',()=>{const n=mk('تصنيف جديد',c.bg);c.subs.push(n);open[n.id]=true;store();menu()}));
   }else{
     for(const it of c.items){
-      if(edit)list.append(el('div',{className:'line'},color(it.c,'لون أيقونة الصنف',v=>it.c=v),field(it.n,v=>it.n=v),del(it.id,()=>c.items=c.items.filter(x=>x!==it),menu)));
+      if(edit)list.append(el('div',{className:'line'},color(it.c,'لون أيقونة الصنف',v=>it.c=v),field(it.n,v=>it.n=v),el('input',{type:'text',inputMode:'decimal',value:it.p??'',placeholder:'السعر',ariaLabel:'السعر',style:'width:64px;flex:none',onchange:e=>{const v=digits(e.target.value.replace('٫','.')).trim();v&&!isNaN(v)?it.p=+v:delete it.p;store()}}),del(it.id,()=>c.items=c.items.filter(x=>x!==it),menu)));
       else{const b=btn('',()=>add(it.n),'item'),f=cart.find(x=>x.n===it.n);b.append(icon(it.c),it.n+(f?' × '+f.q:''));list.append(b)}
     }
     if(edit)list.append(btn('+ إضافة صنف',()=>{c.items.push(item('صنف جديد'));store();menu()}));
@@ -161,7 +190,7 @@ function orders(){
   $('orders').replaceChildren(...(list.length?list.map(o=>{
     const card=el('article',{className:'box order'});
     if(o.name)card.append(el('div',{textContent:o.name}));
-    card.append(el('div',{className:'chips'},...o.text.split('+').map(t=>t.trim()).filter(Boolean).map(t=>el('span',{className:'chip',textContent:t}))),el('a',{className:'tel',href:'tel:'+o.phone,textContent:o.phone}),
+    card.append(el('div',{className:'chips'},...o.text.split('+').map(t=>t.trim()).filter(Boolean).map(t=>el('span',{className:'chip',textContent:t}))),priceLine(o),el('a',{className:'tel',href:'tel:'+o.phone,textContent:o.phone}),
       el('div',{className:'line'},el('span',{className:'mute',textContent:new Date(o.t).toLocaleString('ar-SA-u-ca-gregory',{dateStyle:'short',timeStyle:'short'})}),
       btn('تعديل',()=>{editing=o.id;cart=[];$('form').open=true;$('note').value=o.text;$('phone').value=o.phone;$('name').value=o.name;$('save').textContent='حفظ التعديل';drawCart();scrollTo(0,0)}),
       del(o.id,()=>S.orders=S.orders.filter(x=>x!==o),orders)));
@@ -171,7 +200,7 @@ $('save').onclick=()=>{
   const phone=digits($('phone').value).replace(/[^\d+]/g,'');
   const text=[...cart.map(x=>(x.q>1?x.q+' ':'')+x.n),$('note').value.trim()].filter(Boolean).join(' + ');
   if(!text||phone.length<9){$('err').textContent=!text?'أضف الطلب أولاً':'اكتب رقم جوال صحيح';return}
-  const o={name:$('name').value.trim(),text,phone};
+  const o={name:$('name').value.trim(),text,phone,...price(text)};
   const old=S.orders.find(x=>x.id===editing);
   old?Object.assign(old,o):S.orders.unshift({id:id(),t:Date.now(),...o});
   $('err').textContent='';if(!store())return;
