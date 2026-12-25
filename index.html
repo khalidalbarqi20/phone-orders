@@ -61,6 +61,7 @@ h1{font-size:26px}
 #drawer{width:420px}
 }
 @media(min-width:1000px){#tabs button,#subs button{font-size:17px;padding:14px 8px}}
+.sum{display:block;border-top:2px dashed var(--line);padding-top:8px;font-size:22px;text-align:center}
 </style>
 </head>
 <body>
@@ -76,6 +77,7 @@ h1{font-size:26px}
   <input type="tel" id="phone" placeholder="رقم الجوال" inputmode="tel">
   <input type="text" id="name" placeholder="اسم صاحب الطلب (اختياري)">
   <div id="err" class="del" role="alert"></div>
+  <div id="total"></div>
   <button class="go" id="save">حفظ الطلب</button>
 </div></details>
 </div><div><input type="search" id="q" placeholder="ابحث برقم الجوال أو الاسم">
@@ -150,7 +152,7 @@ function price(text){
   }
   return {total:+total.toFixed(2),miss};
 }
-const priceLine=o=>{const r=o.total==null?price(o.text):o;return el('b',{textContent:r.total?'السعر: '+r.total+' ريال'+(r.miss?' + أصناف بدون سعر':''):'السعر غير محدد'})};
+const priceLine=o=>{const r=o.total==null?price(o.text):o;return el('b',{className:'sum',textContent:r.total?'المجموع: '+r.total+' ريال'+(r.miss?' + أصناف بدون سعر':''):'السعر غير محدد'})};
 let cart=[],edit=false,open={},ask='',editing=null,tab='',stab='';
 function add(n){const f=cart.find(x=>x.n===n);f?f.q++:cart.push({n,q:1});$('form').open=true;drawCart();menu()}
 function tabRow(box,list,cur,pick){
@@ -200,7 +202,11 @@ function menu(){
   const d=$('drawer');d.replaceChildren(el('div',{className:'line'},el('span',{textContent:'الأصناف'}),btn(edit?'تم':'تعديل',()=>{edit=!edit;ask='';menu()}),btn('إغلاق',()=>document.body.classList.remove('open'))),el('p'),...S.cats.map(c=>node(c,S.cats)));
   if(edit)d.append(btn('+ إضافة تصنيف',()=>{const c=mk('تصنيف جديد','#4a5568');S.cats.push(c);open[c.id]=true;store();menu()},'go'));
 }
+function orderText(){return [...cart.map(x=>(x.q>1?x.q+' ':'')+x.n),$('note').value.trim()].filter(Boolean).join(' + ')}
+function drawTotal(){const t=orderText();$('total').replaceChildren(...(t?[priceLine({text:t})]:[]))}
+$('note').oninput=drawTotal;
 function drawCart(){
+  drawTotal();
   drawPick();
   $('cart').replaceChildren(...(cart.length?cart.map(x=>el('div',{className:'line'},el('span',{className:'chip',textContent:x.q+' × '+x.n}),btn('−',()=>{if(!--x.q)cart=cart.filter(y=>y!==x);drawCart();menu()}),btn('+',()=>{x.q++;drawCart();menu()}))):[el('div',{className:'mute',textContent:'اختر من التصنيفات أو اكتب الطلب'})]));
 }
@@ -211,15 +217,15 @@ function orders(){
   $('orders').replaceChildren(...(list.length?list.map(o=>{
     const card=el('article',{className:'box order'});
     if(o.name)card.append(el('div',{textContent:o.name}));
-    card.append(el('div',{className:'chips'},...o.text.split('+').map(t=>t.trim()).filter(Boolean).map(t=>el('span',{className:'chip',textContent:t}))),priceLine(o),el('a',{className:'tel',href:'tel:'+o.phone,textContent:o.phone}),
+    card.append(el('div',{className:'chips'},...o.text.split('+').map(t=>t.trim()).filter(Boolean).map(t=>el('span',{className:'chip',textContent:t}))),el('a',{className:'tel',href:'tel:'+o.phone,textContent:o.phone}),
       el('div',{className:'line'},el('span',{className:'mute',textContent:new Date(o.t).toLocaleString('ar-SA-u-ca-gregory',{dateStyle:'short',timeStyle:'short'})}),
       btn('تعديل',()=>{editing=o.id;cart=[];$('form').open=true;$('note').value=o.text;$('phone').value=o.phone;$('name').value=o.name;$('save').textContent='حفظ التعديل';drawCart();scrollTo(0,0)}),
       del(o.id,()=>S.orders=S.orders.filter(x=>x!==o),orders)));
-    return card}):[el('p',{className:'mute',textContent:q?'ما فيه طلب بهذا البحث':'ما فيه طلبات للحين'})]));
+    card.append(priceLine(o));return card}):[el('p',{className:'mute',textContent:q?'ما فيه طلب بهذا البحث':'ما فيه طلبات للحين'})]));
 }
 $('save').onclick=()=>{
   const phone=digits($('phone').value).replace(/[^\d+]/g,'');
-  const text=[...cart.map(x=>(x.q>1?x.q+' ':'')+x.n),$('note').value.trim()].filter(Boolean).join(' + ');
+  const text=orderText();
   if(!text||phone.length<9){$('err').textContent=!text?'أضف الطلب أولاً':'اكتب رقم جوال صحيح';return}
   const o={name:$('name').value.trim(),text,phone,...price(text)};
   const old=S.orders.find(x=>x.id===editing);
