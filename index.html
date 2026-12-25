@@ -47,7 +47,7 @@ details[open]>summary{margin-bottom:10px}
 #tabs,#subs{display:flex;gap:4px;overflow-x:auto}
 #tabs button,#subs button{flex:1 0 auto;padding:10px 5px;font-size:14px;font-weight:800;color:#fff;border:3px solid transparent;text-shadow:0 1px 2px #0008}
 #tabs button.on,#subs button.on{border-color:var(--ink)}
-#pick{display:flex;flex-direction:column;gap:6px;max-height:254px;overflow-y:auto}
+#pick{display:flex;flex-direction:column;gap:6px;max-height:306px;overflow-y:auto}
 #pick>*{flex:none;min-height:46px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{border:2px solid var(--go);border-radius:10px;padding:5px 10px;font-size:17px;font-weight:800;overflow-wrap:anywhere}
@@ -56,7 +56,7 @@ body{font-size:18px}
 main{max-width:1200px;padding:20px}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 h1{font-size:26px}
-#pick{max-height:280px}
+#pick{max-height:336px}
 #pick>*{min-height:51px}
 #drawer{width:420px}
 }
@@ -91,7 +91,7 @@ let S={cats:[],orders:[]};
 try{S=JSON.parse(localStorage.getItem(KEY))||S}catch(e){}
 // المنيو الجاهز
 const mk=(n,bg,list='',subs)=>({id:id(),n,bg,ic:bg,items:list?list.split('،').map(item):[],...(subs&&{subs})});
-if(S.v!==3){
+if(!(S.v>=3)){
   const G='#3d7a37',B='#1f5f8b';
   S.cats=[
     mk('دجاج','#b4501e','حبه احمر،نص احمر،حبه ابيض،نص ابيض'),
@@ -118,7 +118,7 @@ if(S.v!==3){
 }
 // الأسعار بالريال
 const every=(list=S.cats)=>list.flatMap(c=>c.subs?every(c.subs):c.items);
-if(S.v!==4){
+if(!(S.v>=4)){
   const find=(list,n)=>{for(const c of list){if(c.n===n)return c;const r=c.subs&&find(c.subs,n);if(r)return r}};
   const milk=find(S.cats,'لبن');
   if(milk){let at=milk.items.findIndex(x=>x.n==='مراعي وسط')+1||milk.items.length;for(const n of ['مراعي لتر','مراعي كبير'])if(!milk.items.some(x=>x.n===n))milk.items.splice(at++,0,item(n))}
@@ -131,6 +131,12 @@ if(S.v!==4){
   'زبادي المراعي':2,'زبادي القرية':3,'ماء صغير':0.5,'ماء كبير':1};
   every().forEach(it=>{if(it.n in P)it.p=P[it.n]});
   S.v=4;
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+}
+if(!(S.v>=5)){
+  const c=S.cats.find(x=>x.n==='شوايه'),n='نفر رز بشاور';
+  if(c&&!c.items.some(x=>x.n===n))c.items.push({...item(n),p:8});
+  S.v=5;
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
 }
 // المجموع من نص الطلب: "2 اسم الصنف + ..."
